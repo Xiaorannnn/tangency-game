@@ -1,203 +1,229 @@
 <!DOCTYPE html>
 <html>
+
 <head>
-<meta charset="UTF-8">
-<title>Tangency Game</title>
-<style>
-body {
-    text-align: center;
-    font-family: Arial;
-}
-canvas {
-    border: 1px solid black;
-}
-button {
-    margin: 10px;
-    padding: 8px 16px;
-}
-</style>
+    <meta charset="UTF-8">
+    <title>Tangency Game Demo</title>
+    <style>
+        body {
+            text-align: center;
+            font-family: Arial;
+        }
+
+        canvas {
+            border: 1px solid black;
+        }
+
+        button {
+            margin: 10px;
+            padding: 8px 16px;
+        }
+    </style>
 </head>
+
 <body>
 
-<h2>Tangency Mini Game</h2>
-<button onclick="generate()">Random Generation</button>
-<br>
-<canvas id="canvas" width="700" height="500"></canvas>
+    <h2>Tangency-Aware Surface Mini Demo</h2>
+    <button onclick="generate()">Random Generation</button>
+    <br>
+    <canvas id="canvas" width="800" height="600"></canvas>
+    <p style="max-width:700px; margin:auto; font-size:14px;">
+        <b>Instructions:</b><br>
+        Blue circles represent <b>inside constraints</b>. The surface must enclose them.<br>
+        Red circles represent <b>outside constraints</b>. The surface must exclude them.<br>
+        Additionally, the surface must be tangent to every circle.<br>
+        If all constraints are satisfied simultaneously, the surface turns green.
+    </p>
 
-<script>
+    <script>
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
 
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
+        let circles = [];
+        let controlPoints = [];
+        let draggingPoint = null;
+        let surfaceColor = "red";
 
-let circles = [];
-let surfacePoints = [];
-let draggingPoint = null;
-
-function generate() {
-    circles = [];
-    surfacePoints = [];
-
-    let count = Math.floor(Math.random() * 2) + 3; // 3-4 circles
-
-    for (let i = 0; i < count; i++) {
-        let r = 30 + Math.random() * 20;
-        circles.push({
-            x: 100 + Math.random() * 500,
-            y: 100 + Math.random() * 300,
-            r: r,
-            color: Math.random() > 0.5 ? "blue" : "red"
-        });
-    }
-
-    // initial surface (rough circle-like polygon)
-    let centerX = 350;
-    let centerY = 250;
-    let radius = 150;
-    let points = 8;
-
-    for (let i = 0; i < points; i++) {
-        let angle = (i / points) * Math.PI * 2;
-        surfacePoints.push({
-            x: centerX + radius * Math.cos(angle),
-            y: centerY + radius * Math.sin(angle)
-        });
-    }
-
-    draw();
-}
-
-function drawSurface(color="red") {
-    ctx.beginPath();
-    ctx.moveTo(surfacePoints[0].x, surfacePoints[0].y);
-
-    for (let i = 1; i < surfacePoints.length; i++) {
-        ctx.lineTo(surfacePoints[i].x, surfacePoints[i].y);
-    }
-
-    ctx.closePath();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // draw control points
-    for (let p of surfacePoints) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = "black";
-        ctx.fill();
-    }
-}
-
-function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    for (let c of circles) {
-        ctx.beginPath();
-        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-        ctx.fillStyle = c.color;
-        ctx.fill();
-    }
-
-    let solved = checkSolution();
-    drawSurface(solved ? "green" : "red");
-}
-
-function pointInPolygon(x, y) {
-    let inside = false;
-    for (let i = 0, j = surfacePoints.length - 1; i < surfacePoints.length; j = i++) {
-        let xi = surfacePoints[i].x, yi = surfacePoints[i].y;
-        let xj = surfacePoints[j].x, yj = surfacePoints[j].y;
-
-        let intersect = ((yi > y) != (yj > y)) &&
-            (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
-        if (intersect) inside = !inside;
-    }
-    return inside;
-}
-
-function distanceToEdge(px, py, x1, y1, x2, y2) {
-    let A = px - x1;
-    let B = py - y1;
-    let C = x2 - x1;
-    let D = y2 - y1;
-
-    let dot = A * C + B * D;
-    let len_sq = C * C + D * D;
-    let param = dot / len_sq;
-
-    let xx, yy;
-
-    if (param < 0) {
-        xx = x1;
-        yy = y1;
-    } else if (param > 1) {
-        xx = x2;
-        yy = y2;
-    } else {
-        xx = x1 + param * C;
-        yy = y1 + param * D;
-    }
-
-    let dx = px - xx;
-    let dy = py - yy;
-    return Math.sqrt(dx * dx + dy * dy);
-}
-
-function checkSolution() {
-    let tolerance = 8;
-
-    for (let c of circles) {
-
-        let inside = pointInPolygon(c.x, c.y);
-
-        if (c.color === "blue" && !inside) return false;
-        if (c.color === "red" && inside) return false;
-
-        let minDist = Infinity;
-
-        for (let i = 0; i < surfacePoints.length; i++) {
-            let j = (i + 1) % surfacePoints.length;
-            let d = distanceToEdge(
-                c.x, c.y,
-                surfacePoints[i].x, surfacePoints[i].y,
-                surfacePoints[j].x, surfacePoints[j].y
-            );
-            minDist = Math.min(minDist, d);
+        function random(min, max) {
+            return Math.random() * (max - min) + min;
         }
 
-        if (Math.abs(minDist - c.r) > tolerance) return false;
-    }
-
-    return true;
-}
-
-canvas.addEventListener("mousedown", e => {
-    let rect = canvas.getBoundingClientRect();
-    let x = e.clientX - rect.left;
-    let y = e.clientY - rect.top;
-
-    for (let p of surfacePoints) {
-        if (Math.hypot(p.x - x, p.y - y) < 10) {
-            draggingPoint = p;
-            break;
+        function isValidCircle(newCircle) {
+            for (let c of circles) {
+                let dist = Math.hypot(newCircle.x - c.x, newCircle.y - c.y);
+                if (dist < newCircle.r + c.r + 10) {
+                    return false; // overlap detected
+                }
+            }
+            return true;
         }
-    }
-});
 
-canvas.addEventListener("mousemove", e => {
-    if (draggingPoint) {
-        let rect = canvas.getBoundingClientRect();
-        draggingPoint.x = e.clientX - rect.left;
-        draggingPoint.y = e.clientY - rect.top;
-        draw();
-    }
-});
+        function generate() {
+            circles = [];
+            surfaceColor = "red";
 
-canvas.addEventListener("mouseup", () => draggingPoint = null);
+            let count = Math.floor(random(3, 5));
 
-generate();
+            let colors = ["blue", "red"];
+            while (colors.length < count) {
+                colors.push(Math.random() > 0.5 ? "blue" : "red");
+            }
 
-</script>
+            for (let color of colors) {
+
+                let placed = false;
+
+                while (!placed) {
+                    let r = random(30, 60);
+                    let x = random(100, 700);
+                    let y = random(100, 500);
+
+                    let newCircle = { x, y, r, color };
+
+                    if (isValidCircle(newCircle)) {
+                        circles.push(newCircle);
+                        placed = true;
+                    }
+                }
+            }
+
+            initSurface();
+            draw();
+        }
+
+        function initSurface() {
+            controlPoints = [];
+            let cx = 400;
+            let cy = 300;
+            let radius = 200;
+            let pts = 8;
+            for (let i = 0; i < pts; i++) {
+                let angle = (i / pts) * 2 * Math.PI;
+                controlPoints.push({
+                    x: cx + radius * Math.cos(angle),
+                    y: cy + radius * Math.sin(angle)
+                });
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // draw circles
+            for (let c of circles) {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI);
+                ctx.strokeStyle = c.color;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // draw surface
+            ctx.beginPath();
+            ctx.moveTo(controlPoints[0].x, controlPoints[0].y);
+            for (let i = 1; i < controlPoints.length; i++) {
+                ctx.lineTo(controlPoints[i].x, controlPoints[i].y);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = surfaceColor;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // draw control points
+            for (let p of controlPoints) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 6, 0, 2 * Math.PI);
+                ctx.fillStyle = "black";
+                ctx.fill();
+            }
+
+            checkWin();
+        }
+
+        canvas.addEventListener("mousedown", e => {
+            let rect = canvas.getBoundingClientRect();
+            let mx = e.clientX - rect.left;
+            let my = e.clientY - rect.top;
+
+            for (let p of controlPoints) {
+                if (Math.hypot(mx - p.x, my - p.y) < 10) {
+                    draggingPoint = p;
+                    break;
+                }
+            }
+        });
+
+        canvas.addEventListener("mousemove", e => {
+            if (draggingPoint) {
+                let rect = canvas.getBoundingClientRect();
+                draggingPoint.x = e.clientX - rect.left;
+                draggingPoint.y = e.clientY - rect.top;
+                draw();
+            }
+        });
+
+        canvas.addEventListener("mouseup", () => {
+            draggingPoint = null;
+        });
+
+        function pointInPolygon(x, y) {
+            let inside = false;
+            for (let i = 0, j = controlPoints.length - 1; i < controlPoints.length; j = i++) {
+                let xi = controlPoints[i].x, yi = controlPoints[i].y;
+                let xj = controlPoints[j].x, yj = controlPoints[j].y;
+
+                let intersect = ((yi > y) != (yj > y)) &&
+                    (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function distanceToEdge(px, py) {
+            let minDist = Infinity;
+
+            for (let i = 0; i < controlPoints.length; i++) {
+                let p1 = controlPoints[i];
+                let p2 = controlPoints[(i + 1) % controlPoints.length];
+
+                let A = px - p1.x;
+                let B = py - p1.y;
+                let C = p2.x - p1.x;
+                let D = p2.y - p1.y;
+
+                let dot = A * C + B * D;
+                let len = C * C + D * D;
+                let t = Math.max(0, Math.min(1, dot / len));
+
+                let ex = p1.x + t * C;
+                let ey = p1.y + t * D;
+
+                let dist = Math.hypot(px - ex, py - ey);
+                minDist = Math.min(minDist, dist);
+            }
+
+            return minDist;
+        }
+
+        function checkWin() {
+            let tolerance = 5;
+            let success = true;
+
+            for (let c of circles) {
+
+                let inside = pointInPolygon(c.x, c.y);
+
+                if (c.color === "blue" && !inside) success = false;
+                if (c.color === "red" && inside) success = false;
+
+                let d = distanceToEdge(c.x, c.y);
+                if (Math.abs(d - c.r) > tolerance) success = false;
+            }
+
+            surfaceColor = success ? "green" : "red";
+        }
+    </script>
 
 </body>
+
 </html>
